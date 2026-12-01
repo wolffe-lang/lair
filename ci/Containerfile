@@ -14,7 +14,7 @@
 # The snapshot mirror sometimes answers 503: each apt step is retried a bounded
 # number of times with growing pauses, and the last failure names itself
 # (`FETCH-FAILURE package mirror`, exit 75).
-FROM docker.io/library/ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
+FROM docker.io/library/ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e5b
 COPY bootstrap/ca-certificates_20260816ubuntu0.24.04.2_all.deb /pins/ca.deb
 COPY apt-retry /pins/apt-retry
 RUN mkdir -p /etc/ssl/certs && \
