@@ -13,6 +13,7 @@ if [ "$GAME_ROOT" = "$LAIR_ROOT" ]; then
     python3 -I "$LAIR_ROOT/ci/tiers-test.py"
     python3 -I "$LAIR_ROOT/ci/memgate-test.py"
     python3 -I "$LAIR_ROOT/ci/check-test.py"
+    python3 -I "$LAIR_ROOT/ci/fetch-retry-test.py"
     python3 -I "$LAIR_ROOT/ci/perf-test.py"
     python3 -I "$LAIR_ROOT/ci/pty-test.py"
     # LAIR_OFFLINE=1 runs the image rows without the registries; the summary then says pin-measured=no
