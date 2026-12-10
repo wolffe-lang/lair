@@ -15,16 +15,30 @@ export LAIR_ROOT
 cd "$GAME_ROOT"
 engine=${LAIR_ENGINE:-podman}
 cpus=${LAIR_CPUS:-}
-# The tag covers the Containerfile and every file it copies in (apt-retry, the pinned CA bundle),
-# so a changed pin builds a new image.
+# The tag covers the Containerfile and ci/image-inputs.lock, which names every file
+# it copies in by its size and SHA512, so a changed pin builds a new image.
 if command -v sha256sum >/dev/null 2>&1; then
-    tag=$(cat "$LAIR_ROOT/ci/Containerfile" "$LAIR_ROOT/ci/apt-retry" "$LAIR_ROOT"/ci/bootstrap/* | sha256sum | cut -c1-16)
+    tag=$(cat "$LAIR_ROOT/ci/Containerfile" "$LAIR_ROOT/ci/image-inputs.lock" | sha256sum | cut -c1-16)
 else
-    tag=$(cat "$LAIR_ROOT/ci/Containerfile" "$LAIR_ROOT/ci/apt-retry" "$LAIR_ROOT"/ci/bootstrap/* | shasum -a 256 | cut -c1-16)
+    tag=$(cat "$LAIR_ROOT/ci/Containerfile" "$LAIR_ROOT/ci/image-inputs.lock" | shasum -a 256 | cut -c1-16)
 fi
 image="localhost/pack-ci:$tag"
+# A missing image is made from its locked inputs: ci/image-inputs fetches every .deb by
+# digest (the cache, the archive's pool, Launchpad's librarian, the snapshot) and exits
+# 75 when no source gives one, a fetch failure that builds nothing; then the build runs
+# with no network, so its failure is never a fetch failure.
 if ! "$engine" image inspect "$image" >/dev/null 2>&1; then
-    "$engine" build --memory 12g -t "$image" -f "$LAIR_ROOT/ci/Containerfile" "$LAIR_ROOT/ci"
+    status=0
+    python3 -I "$LAIR_ROOT/ci/image-inputs" fetch --lock "$LAIR_ROOT/ci/image-inputs.lock" --set oracle \
+        --out "$LAIR_ROOT/ci/inputs" || status=$?
+    if [ "$status" -ne 0 ]; then
+        [ "$status" -eq 75 ] && echo "in-container: FETCH-FAILURE: the image's inputs could not be fetched; no build ran" >&2
+        exit "$status"
+    fi
+    if ! "$engine" build --network=none --memory 12g -t "$image" -f "$LAIR_ROOT/ci/Containerfile" "$LAIR_ROOT/ci"; then
+        echo "in-container: FAIL the image build (no network: not a fetch failure)" >&2
+        exit 1
+    fi
 fi
 set -- "$@"
 if [ -n "$cpus" ]; then
