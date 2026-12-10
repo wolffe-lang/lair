@@ -109,6 +109,22 @@ imposed on a game's workflow. The games' workflows use the same planner from
 their staged engine. `tools/perf` preserves a failing idle/latency runner's exit
 status as well as its diagnostics, even on a POSIX shell without pipefail.
 
+The Linux leg's container (`ci/Containerfile`) is built with no network: every
+package it installs is a file of `ci/image-inputs.lock`, named by its size and
+SHA512 from Ubuntu's signed package indexes, and `tools/in-container` has
+`ci/image-inputs` fetch the files before it builds a missing image. Each file
+comes from the first source that gives exactly those bytes: the Actions cache;
+the archive's pool, which holds every version still current, is mirrored apart
+from the others and says at once when it has a file no more; Launchpad's
+librarian, which keeps every version ever published; and Ubuntu's snapshot
+archive. The pool goes first because it stayed fast and whole through the
+snapshot archive's outage of December 2026, when the librarian was slow too. A
+source that fails two files in a row is asked last until it gives one again; one
+that answers that it has no such file has not failed. A file no source gives
+ends with `FETCH-FAILURE`, exit 75, and no build runs; a failed build exits 1.
+Each Linux job makes the image in a step of its own, bounded at 40 minutes, from
+inputs it caches by the lock's digest.
+
 ## Documents
 
 `docs/ENGINE.md` what is engine and what is game, and how a game holds the engine; `docs/REPLAY.md` the
