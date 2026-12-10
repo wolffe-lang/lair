@@ -33,7 +33,7 @@ if ! "$engine" image inspect "$image" >/dev/null 2>&1; then
         --out "$LAIR_ROOT/ci/inputs" || status=$?
     if [ "$status" -ne 0 ]; then
         [ "$status" -eq 75 ] && echo "in-container: FETCH-FAILURE: the image's inputs could not be fetched; no build ran" >&2
-        exit "$status"
+        exit 1
     fi
     if ! "$engine" build --network=none --memory 12g -t "$image" -f "$LAIR_ROOT/ci/Containerfile" "$LAIR_ROOT/ci"; then
         echo "in-container: FAIL the image build (no network: not a fetch failure)" >&2
