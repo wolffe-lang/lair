@@ -91,7 +91,7 @@ jobs:
     needs: plan
     if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || contains(github.event.pull_request.labels.*.name, 'ci') || contains(github.event.pull_request.labels.*.name, 'release-matrix')) && (contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'linux')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -100,6 +100,27 @@ jobs:
           key: lair-toolchain-linux-${{ hashFiles('wolf-toolchain.toml') }}
       - name: the pinned toolchain, by digest
         run: tools/fetch-toolchain
+      # The image's inputs: every .deb it installs, by the lock's digest, from this
+      # cache or else the archive's pool, Launchpad's librarian or the snapshot archive.
+      # A fetch is bounded at 30 minutes and ends in FETCH-FAILURE, exit 75; the build
+      # after it has no network. A completed set is kept even when the build fails.
+      - name: restore the image's inputs
+        id: inputs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ci/inputs
+          key: lair-image-inputs-${{ hashFiles('ci/image-inputs.lock') }}
+      - name: the Linux leg's image, its inputs fetched by digest, built with no network
+        timeout-minutes: 40
+        env:
+          LAIR_ENGINE: docker
+        run: tools/in-container true
+      - name: keep the image's inputs for later runs
+        if: ${{ !cancelled() && steps.inputs-cache.outputs.cache-hit != 'true' && hashFiles('ci/inputs/sources.txt') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ci/inputs
+          key: lair-image-inputs-${{ hashFiles('ci/image-inputs.lock') }}
       - name: the Linux leg, in the container
         env:
           LAIR_ENGINE: docker
@@ -117,7 +138,7 @@ jobs:
     needs: plan
     if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || contains(github.event.pull_request.labels.*.name, 'ci') || contains(github.event.pull_request.labels.*.name, 'release-matrix')) && (contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'pack')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 80
     env:
       # The engine under test is never the one pack pins: every engine tool
       # in this job says so loudly instead of refusing (tools/lib-root.sh).
@@ -132,6 +153,27 @@ jobs:
           key: lair-toolchain-linux-${{ hashFiles('wolf-toolchain.toml') }}
       - name: the pinned toolchain, by digest
         run: game/.lair/tools/fetch-toolchain
+      # The image's inputs: every .deb it installs, by the lock's digest, from this
+      # cache or else the archive's pool, Launchpad's librarian or the snapshot archive.
+      # A fetch is bounded at 30 minutes and ends in FETCH-FAILURE, exit 75; the build
+      # after it has no network. A completed set is kept even when the build fails.
+      - name: restore the image's inputs
+        id: inputs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: game/.lair/ci/inputs
+          key: lair-image-inputs-${{ hashFiles('ci/image-inputs.lock') }}
+      - name: the Linux leg's image, its inputs fetched by digest, built with no network
+        timeout-minutes: 40
+        env:
+          LAIR_ENGINE: docker
+        run: game/.lair/tools/in-container true
+      - name: keep the image's inputs for later runs
+        if: ${{ !cancelled() && steps.inputs-cache.outputs.cache-hit != 'true' && hashFiles('game/.lair/ci/inputs/sources.txt') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: game/.lair/ci/inputs
+          key: lair-image-inputs-${{ hashFiles('ci/image-inputs.lock') }}
       - name: pack's Linux leg on the engine under test
         env:
           LAIR_ENGINE: docker
@@ -163,6 +205,27 @@ jobs:
           key: lair-toolchain-linux-${{ hashFiles('wolf-toolchain.toml') }}
       - name: the pinned toolchain, by digest
         run: game/.lair/tools/fetch-toolchain
+      # The image's inputs: every .deb it installs, by the lock's digest, from this
+      # cache or else the archive's pool, Launchpad's librarian or the snapshot archive.
+      # A fetch is bounded at 30 minutes and ends in FETCH-FAILURE, exit 75; the build
+      # after it has no network. A completed set is kept even when the build fails.
+      - name: restore the image's inputs
+        id: inputs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: game/.lair/ci/inputs
+          key: lair-image-inputs-${{ hashFiles('ci/image-inputs.lock') }}
+      - name: the Linux leg's image, its inputs fetched by digest, built with no network
+        timeout-minutes: 40
+        env:
+          LAIR_ENGINE: docker
+        run: game/.lair/tools/in-container true
+      - name: keep the image's inputs for later runs
+        if: ${{ !cancelled() && steps.inputs-cache.outputs.cache-hit != 'true' && hashFiles('game/.lair/ci/inputs/sources.txt') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: game/.lair/ci/inputs
+          key: lair-image-inputs-${{ hashFiles('ci/image-inputs.lock') }}
       - name: cub's complete Linux suite, including both gameplay backends
         env:
           LAIR_ENGINE: docker
