@@ -121,6 +121,23 @@ def job_body(name):
     return m.group(1) if m else ""
 
 
+def runs_on_macos(body):
+    return "macos-latest" in body
+
+
+for label, body, expected in (
+    ("floating macOS runner", "    runs-on: macos-latest\n", True),
+    ("pinned macOS runner", "    runs-on: macos-26\n", True),
+    ("quoted macOS runner", "    runs-on: 'macos-26-intel' # runner image\n", True),
+    ("Linux runner", "    runs-on: ubuntu-24.04\n", False),
+    ("Linux runner with macOS comment", "    runs-on: ubuntu-24.04 # macos-latest\n", False),
+    ("Linux runner with macOS step", "    runs-on: ubuntu-24.04\n      - run: echo macos-latest\n", False),
+    ("nested runner lookalike", "    steps:\n      - run: |\n        runs-on: macos-latest\n", False),
+    ("unsupported runner suffix", "    runs-on: macos-26-other\n", False),
+):
+    say(runs_on_macos(body) == expected, "T4 runner fixture: " + label)
+
+
 for j in ALL:
     body = job_body(j)
     say("needs: plan" in body and "contains(fromJSON(needs.plan.outputs.jobs || '[]'), '%s')" % j in body, "T4 %s needs the plan and runs when named" % j)
@@ -132,7 +149,7 @@ say("branches: [trunk]" in WF and "schedule:" in WF and "labeled" in WF and "job
 say("plan-test" in PR and "linux" in PR, "T4 plan-test and linux are pull-request jobs (%s)" % " ".join(PR))
 say("macos" not in PR and "perf" not in PR, "T4 macos and perf are no pull-request job")
 say(len(PR) < len(ALL), "T4 the pull-request tier is less than the full one")
-say("macos-latest" in job_body("macos"), "T4 macos runs on a macOS runner")
+say(runs_on_macos(job_body("macos")), "T4 macos runs on a macOS runner")
 say("failure() && github.event_name == 'schedule'" in job_body("nightly-red") and "needs: tier" in job_body("nightly-red"), "T4 nightly-red runs on a failed schedule after the verdict")
 
 # lair's consumer jobs (not imposed on games running their own planner).
@@ -147,7 +164,7 @@ if ROOT == LAIR:
 
 if ROOT == LAIR:
     pack_macos = job_body("pack-macos")
-    say("pack-macos" in ALL and "pack-macos" not in PR and "macos-latest" in pack_macos,
+    say("pack-macos" in ALL and "pack-macos" not in PR and runs_on_macos(pack_macos),
         "lr05 pack-macos is a full-tier macOS consumer")
     say("ci/stage-game pack game" in pack_macos and "LAIR_UNPINNED: '1'" in pack_macos and
         "game/.lair/tools/check" in pack_macos and "LAIR_MEMORY_GATE: '0'" in pack_macos,
