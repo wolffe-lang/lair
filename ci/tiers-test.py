@@ -122,7 +122,12 @@ def job_body(name):
 
 
 def runs_on_macos(body):
-    return "macos-latest" in body
+    # Jobs use a literal scalar here; a mention in a comment or step is not a runner.
+    fields = re.findall(r"^ {4}runs-on:[^\S\r\n]*([^\r\n]*)", body, re.M)
+    return len(fields) == 1 and re.fullmatch(
+        r"(['\"]?)(macos-(?:latest|[0-9]+)(?:-(?:arm64|intel|large|xlarge))?)\1[ \t]*(?:[ \t]#.*)?",
+        fields[0],
+    ) is not None
 
 
 for label, body, expected in (
